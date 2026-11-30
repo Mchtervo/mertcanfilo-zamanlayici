@@ -1,0 +1,34 @@
+name: Mertcan Filo zamanlayici
+# Her 5 dakikada bir sitenin otomatik islerini (takip, hatirlatma, sistem bekcisi) durter.
+# Sadece herkese acik bir adrese istek atar; sifre / anahtar / musteri bilgisi yok.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  durt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Siteyi durt
+        run: |
+          kod=$(curl -s -o /dev/null -w "%{http_code}" -X POST --max-time 60 "https://www.mertcanfilo.com/api/tik.php")
+          echo "Cevap: $kod"
+          test "$kod" = "200"
+  canli-tut:
+    # GitHub, 60 gun hareketsiz depolarda zamanlanmis gorevleri durdurur: ayda bir kucuk bir kayit atilir.
+    if: github.event.schedule == '*/5 * * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ayda bir canli tut
+        run: |
+          ay=$(date -u +%Y-%m)
+          if [ "$(cat son-ay.txt 2>/dev/null)" != "$ay" ]; then
+            echo "$ay" > son-ay.txt
+            git config user.name "zamanlayici"; git config user.email "zamanlayici@users.noreply.github.com"
+            git add son-ay.txt && git commit -m "canli tut $ay" && git push
+          fi
